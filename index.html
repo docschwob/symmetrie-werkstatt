@@ -149,14 +149,22 @@ function applyMap(m,P){
   if(m.t==='punkt')return pointRefl(P,m.Z);
   if(m.t==='schub')return translate(reflect(P,m.A,m.B),sub(m.B,m.A));
   if(m.t==='zwei')return m.order==='gh'?reflect(reflect(P,m.A,m.B),m.C,m.D):reflect(reflect(P,m.C,m.D),m.A,m.B);
+  if(m.t==='drei'){const L=lines3(m);return reflect(reflect(reflect(P,L.a[0],L.a[1]),L.b[0],L.b[1]),L.c[0],L.c[1]);}
   return translate(P,sub(m.V1,m.V0));
 }
 
 // ---------- Labor ----------
-const LABTYPES=Object.assign({},TYPES,{zwei:{name:'Zwei Achsen (Verkettung)',short:'Zwei Achsen'}});
+const LABTYPES=Object.assign({},TYPES,{zwei:{name:'Zwei Achsen (Verkettung)',short:'Zwei Achsen'},drei:{name:'Drei Achsen (Verkettung)',short:'Drei Achsen'}});
+// Drei Achsen: a = AB, b = CD, c = EG; Achsenpaare lassen sich um ihren Schnittpunkt drehen (Winkel bleibt gleich)
+function rotP(P,Z,w){const a=w*Math.PI/180,c=Math.cos(a),s=Math.sin(a),d=sub(P,Z);return add(Z,V(c*d.x-s*d.y,s*d.x+c*d.y));}
+function lines3(m){let a=[m.A,m.B],b=[m.C,m.D],c=[m.E,m.G];
+  const P=lineMeet(a[0],a[1],b[0],b[1]);if(P&&m.r1){a=a.map(X=>rotP(X,P,m.r1));b=b.map(X=>rotP(X,P,m.r1));}
+  const Q=lineMeet(b[0],b[1],c[0],c[1]);if(Q&&m.r2){b=b.map(X=>rotP(X,Q,m.r2));c=c.map(X=>rotP(X,Q,m.r2));}
+  return {a,b,c};}
+function drei0(){lab.A=V(-3,-5);lab.B=V(-1,2);lab.C=V(3,-5);lab.D=V(1,2);lab.E=V(-6,-2);lab.G=V(6,-1);lab.r1=0;lab.r2=0;lab.T=[V(-6,2),V(-4,2),V(-5,5)];}
 function lineMeet(A,B,C,D){const d=sub(B,A),e=sub(D,C),k=cross(d,e);if(Math.abs(k)<1e-9)return null;const t=cross(sub(C,A),e)/k;return add(A,mul(d,t));}
 function fmt(x){const r=Math.round(x*10)/10;return (Math.abs(r-Math.round(r))<1e-9?Math.round(r):r).toString().replace('.',',');}
-const lab={t:'achse',A:V(-1,-5),B:V(1,5),C:V(-6,-6),D:V(-2,-2),order:'gh',Z:V(0,0),w:90,V0:V(-5,-5),V1:V(-2,-4),T:[V(2,1),V(5,1),V(3,4)],
+const lab={t:'achse',A:V(-1,-5),B:V(1,5),C:V(-6,-6),D:V(-2,-2),E:V(-6,-2),G:V(6,-1),r1:0,r2:0,order:'gh',Z:V(0,0),w:90,V0:V(-5,-5),V1:V(-2,-4),T:[V(2,1),V(5,1),V(3,4)],
   show:{lines:true,orient:true,hide:false}};
 function viewLabor(app){
   app.innerHTML=`
@@ -173,15 +181,20 @@ function viewLabor(app){
     <label class="tg"><input type="checkbox" id="sh"> Bild verdecken (erst vorhersagen, dann aufdecken)</label>
     <p class="hint">Ziehen Sie die Ecken A, B, C und die blauen Griffe. Alles rastet auf Gitterpunkte ein.</p>
     <p class="hint" id="zweihint" style="display:none">Zwei Spiegelungen nacheinander: Die Ecken A, B, C werden erst an der einen, dann an der anderen Achse gespiegelt. Grau gestrichelt: das Zwischenbild nach der ersten Spiegelung. Drehen Sie h, schieben Sie h parallel zu g, vertauschen Sie die Reihenfolge – was für eine Abbildung entsteht jeweils insgesamt?</p>
+    <p class="hint" id="dreihint" style="display:none">Drei Spiegelungen nacheinander: erst an a, dann an b, dann an c. Mit den Reglern drehen Sie ein Achsenpaar um seinen Schnittpunkt – der Winkel zwischen den beiden Achsen bleibt dabei gleich. Was passiert mit dem Bild? Und was passiert, wenn Sie eine Achse an ihren Griffen frei verschieben? Magenta gestrichelt: die Achse der Schubspiegelung.</p>
     <p class="hint" id="schubhint" style="display:none">Schubspiegelung: Spiegelung an g, verkettet mit einer Verschiebung um v parallel zu g. Die beiden Griffe legen g und zugleich v fest. Mit „Verbindungen“ sehen Sie grau das Zwischenbild nach der Spiegelung. Die Reihenfolge ist egal – probieren Sie aus, warum.</p>
   </div>`;
   const types=app.querySelector('#types');
-  for(const k in LABTYPES){const b=document.createElement('button');b.textContent=LABTYPES[k].name;b.className=lab.t===k?'on':'';b.onclick=()=>{if(k!==lab.t)history.replaceState(null,'','#labor');lab.t=k;if(k==='schub'&&len(sub(lab.B,lab.A))>6){lab.A=V(0,-1);lab.B=V(-4,-1);}if(k==='zwei'){lab.A=V(-5,0);lab.B=V(5,0);lab.C=V(-6,-6);lab.D=V(-2,-2);}viewLabor(app)};types.appendChild(b);}
+  for(const k in LABTYPES){const b=document.createElement('button');b.textContent=LABTYPES[k].name;b.className=lab.t===k?'on':'';b.onclick=()=>{if(k!==lab.t)history.replaceState(null,'','#labor');lab.t=k;if(k==='schub'&&len(sub(lab.B,lab.A))>6){lab.A=V(0,-1);lab.B=V(-4,-1);}if(k==='zwei'){lab.A=V(-5,0);lab.B=V(5,0);lab.C=V(-6,-6);lab.D=V(-2,-2);}if(k==='drei')drei0();viewLabor(app)};types.appendChild(b);}
   const ctl=app.querySelector('#ctl');
   if(lab.t==='dreh'){ctl.innerHTML=`<div class="row" style="margin-top:10px"><span style="min-width:120px">Drehwinkel: <b id="wv"></b></span><input type="range" id="w" min="-180" max="180" step="15"></div><p class="hint">Positive Winkel: gegen den Uhrzeigersinn.</p>`;
     const w=ctl.querySelector('#w');w.value=lab.w;w.oninput=()=>{lab.w=+w.value;draw()};}
   app.querySelector('#schubhint').style.display=lab.t==='schub'?'block':'none';
   app.querySelector('#zweihint').style.display=lab.t==='zwei'?'block':'none';
+  app.querySelector('#dreihint').style.display=lab.t==='drei'?'block':'none';
+  if(lab.t==='drei'){ctl.innerHTML=`<div class="row" style="margin-top:10px"><span style="min-width:150px">Paar a, b um P drehen: <b id="r1v"></b></span><input type="range" id="r1" min="-60" max="60" step="1"></div>
+    <div class="row"><span style="min-width:150px">Paar b, c um Q drehen: <b id="r2v"></b></span><input type="range" id="r2" min="-60" max="60" step="1"></div>`;
+    const r1=ctl.querySelector('#r1'),r2=ctl.querySelector('#r2');r1.value=lab.r1;r2.value=lab.r2;r1.oninput=()=>{lab.r1=+r1.value;draw()};r2.oninput=()=>{lab.r2=+r2.value;draw()};}
   if(lab.t==='zwei'){ctl.innerHTML=`<div class="row seg" style="margin-top:10px"><button id="o1">Zuerst an g, dann an h</button><button id="o2">Zuerst an h, dann an g</button></div>`;
     const o1=ctl.querySelector('#o1'),o2=ctl.querySelector('#o2');const set=()=>{o1.className=lab.order==='gh'?'on':'';o2.className=lab.order==='hg'?'on':'';};
     o1.onclick=()=>{lab.order='gh';set();draw()};o2.onclick=()=>{lab.order='hg';set();draw()};set();}
@@ -199,13 +212,19 @@ function viewLabor(app){
       if(!lab.show.hide&&lab.show.lines){const Tm=T.map(p=>lab.order==='gh'?reflect(p,lab.A,lab.B):reflect(p,lab.C,lab.D));triangle(g,Tm,css('--mut'),'none','.12 .12');}}
     if(lab.t==='schub'){arrowHead(g,lab.A,lab.B,nav,.12);label(g,mul(add(lab.A,lab.B),.5),'v',nav,-.6,.2);
       if(!lab.show.hide&&lab.show.lines){const Tm=T.map(p=>reflect(p,lab.A,lab.B));triangle(g,Tm,css('--mut'),'none','.12 .12');}}
+    if(lab.t==='drei'){const L=lines3(lab),cols=[nav,css('--ok'),css('--warn')],nm=['a','b','c'];
+      [L.a,L.b,L.c].forEach((l,i)=>{lineThrough(g,l[0],l[1],{stroke:cols[i],'stroke-width':.08});label(g,l[1],nm[i],cols[i],.3,-.1);});
+      [[L.a,L.b,'P'],[L.b,L.c,'Q']].forEach(([l1,l2,n])=>{const X=lineMeet(l1[0],l1[1],l2[0],l2[1]);if(X&&Math.abs(X.x)<R&&Math.abs(X.y)<R){el('circle',{cx:X.x,cy:X.y,r:.13,fill:css('--ink')},g);
+        const d1=sub(l1[1],l1[0]),d2=sub(l2[1],l2[0]);let w=Math.abs(Math.atan2(cross(d1,d2),dot(d1,d2)))*180/Math.PI;if(w>90)w=180-w;
+        label(g,X,n,css('--ink'),-.55,.25);label(g,X,'∡ '+fmt(w)+'°',mag,.25,-.65,.45);}});
+      if(!lab.show.hide&&lab.show.lines){const T1=T.map(p=>reflect(p,L.a[0],L.a[1])),T2=T1.map(p=>reflect(p,L.b[0],L.b[1]));triangle(g,T1,css('--mut'),'none','.12 .12');triangle(g,T2,css('--mut'),'none','.12 .12');}}
     if(lab.t==='dreh'||lab.t==='punkt'){label(g,lab.Z,'Z',nav,.3,.3);}
     if(lab.t==='versch'){arrowHead(g,lab.V0,lab.V1,nav,.09);label(g,mul(add(lab.V0,lab.V1),.5),'v',nav,.2,.3);}
     if(!lab.show.hide){
       if(lab.show.lines){
         T.forEach((P,i)=>{const Q=Tb[i];
           if(lab.t==='dreh'){el('line',{x1:lab.Z.x,y1:lab.Z.y,x2:P.x,y2:P.y,stroke:mag,'stroke-width':.035,'stroke-dasharray':'.15 .12'},g);el('line',{x1:lab.Z.x,y1:lab.Z.y,x2:Q.x,y2:Q.y,stroke:mag,'stroke-width':.035,'stroke-dasharray':'.15 .12'},g);}
-          else if(lab.t!=='zwei')el('line',{x1:P.x,y1:P.y,x2:Q.x,y2:Q.y,stroke:mag,'stroke-width':.04,'stroke-dasharray':'.15 .12'},g);});
+          else if(lab.t!=='zwei'&&lab.t!=='drei')el('line',{x1:P.x,y1:P.y,x2:Q.x,y2:Q.y,stroke:mag,'stroke-width':.04,'stroke-dasharray':'.15 .12'},g);});
       }
       triangle(g,Tb,mag,css('--magL'),'.25 .12');
       if(lab.show.orient)orientMark(g,Tb,mag);
@@ -218,6 +237,7 @@ function viewLabor(app){
     T.forEach((P,i)=>handle(g,P,nav,.24).dataset.h='T'+i);
     if(lab.t==='achse'||lab.t==='schub'||lab.t==='zwei'){handle(g,lab.A,nav).dataset.h='A';handle(g,lab.B,nav).dataset.h='B';}
     if(lab.t==='zwei'){handle(g,lab.C,css('--warn')).dataset.h='C';handle(g,lab.D,css('--warn')).dataset.h='D';}
+    if(lab.t==='drei'){const L=lines3(lab),cols=[nav,css('--ok'),css('--warn')];[[L.a,'A','B'],[L.b,'C','D'],[L.c,'E','G']].forEach(([l,h1,h2],i)=>{handle(g,l[0],cols[i]).dataset.h=h1;handle(g,l[1],cols[i]).dataset.h=h2;});}
     if(lab.t==='dreh'||lab.t==='punkt')handle(g,lab.Z,nav).dataset.h='Z';
     if(lab.t==='versch'){handle(g,lab.V0,nav,.26).dataset.h='V0';handle(g,lab.V1,nav).dataset.h='V1';}
     // Eigenschaften
@@ -227,6 +247,11 @@ function viewLabor(app){
     else if(lab.t==='dreh')fix=(((lab.w%360)+360)%360===0)?'Drehung um 0°: Identität, alle Punkte fest':'Fixpunkt: nur Z';
     else if(lab.t==='punkt')fix='Fixpunkt: nur Z';
     else if(lab.t==='schub')fix='keine Fixpunkte; Fixgerade: nur g';
+    else if(lab.t==='drei'){const f=P=>applyMap(lab,P),t0=f(V(0,0)),c1=sub(f(V(1,0)),t0);let dir=V(c1.x+1,c1.y);if(len(dir)<1e-6){const c2=sub(f(V(0,1)),t0);dir=V(c2.x,c2.y+1);}dir=mul(dir,1/len(dir));
+      const gl=dot(t0,dir),M=mul(sub(t0,mul(dir,gl)),.5);
+      if(!lab.show.hide){const ax=lineThrough(g,M,add(M,dir),{stroke:mag,'stroke-width':.06,'stroke-dasharray':'.3 .18'});g.insertBefore(ax,g.firstChild.nextSibling);}
+      fix='Sc ∘ Sb ∘ Sa: erst a, dann b, dann c';
+      extra=`<span class="badge m">insgesamt: ${Math.abs(gl)<.05?'Spiegelung (Schublänge 0)':'Schubspiegelung, Schublänge '+fmt(Math.abs(gl))}</span>`;}
     else if(lab.t==='zwei'){const S=lineMeet(lab.A,lab.B,lab.C,lab.D),sg=lab.order==='gh'?1:-1;
       if(S){const dg=sub(lab.B,lab.A),dh=sub(lab.D,lab.C);let a=Math.atan2(cross(dg,dh),dot(dg,dh))*180/Math.PI;a=((a%180)+180)%180;
         const w=((sg*2*a)%360+360)%360;
@@ -242,9 +267,11 @@ function viewLabor(app){
     app.querySelector('#badges').innerHTML=lab.show.hide?'<span class="badge m">Bild verdeckt – wo liegt A′? Erst überlegen, dann aufdecken.</span>':
       `<span class="badge ${same?'':'m'}">Orientierung ${same?'erhalten (gleichsinnig)':'umgekehrt (gegensinnig)'}</span><span class="badge">${fix}</span>${extra}`;
     if(lab.t==='dreh')app.querySelector('#wv').textContent=lab.w+'°';
+    if(lab.t==='drei'){app.querySelector('#r1v').textContent=lab.r1+'°';app.querySelector('#r2v').textContent=lab.r2+'°';}
   }
   svg.addEventListener('pointerdown',e=>{const h=e.target.dataset&&e.target.dataset.h;if(h){drag=h;svg.setPointerCapture(e.pointerId);e.preventDefault();}});
   svg.addEventListener('pointermove',e=>{if(!drag)return;const P=snap(svgPoint(svg,e));
+    if(lab.t==='drei'&&drag[0]!=='T'&&(lab.r1||lab.r2)){const L=lines3(lab);[lab.A,lab.B]=L.a;[lab.C,lab.D]=L.b;[lab.E,lab.G]=L.c;lab.r1=0;lab.r2=0;const r1=app.querySelector('#r1'),r2=app.querySelector('#r2');if(r1){r1.value=0;r2.value=0;}}
     if(drag[0]==='T')lab.T[+drag[1]]=P;else{
       if(drag==='A'&&eq(P,lab.B))return; if(drag==='B'&&eq(P,lab.A))return; lab[drag]=P;}
     if(orient(lab.T)===0)return draw();
@@ -573,6 +600,7 @@ function route(){
   document.getElementById('nav').style.display=h.startsWith('live')?'none':'flex';
   if(h==='ueben')viewTask(app);
   else if(h==='labor')viewLabor(app);
+  else if(h==='labor-drei'){if(lab.t!=='drei'){lab.t='drei';drei0();}viewLabor(app);}
   else if(h==='labor-achse'||h==='labor-zwei'){const k=h.slice(6);if(lab.t!==k){lab.t=k;if(k==='zwei'){lab.A=V(-5,0);lab.B=V(5,0);lab.C=V(-6,-6);lab.D=V(-2,-2);}else{lab.A=V(-1,-5);lab.B=V(1,5);}}viewLabor(app);}
   else if(h==='finder')viewFinder(app);
   else if(h==='tafel')viewTafel(app);
