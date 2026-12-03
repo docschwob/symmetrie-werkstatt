@@ -68,6 +68,7 @@ table.tafel td.ok{background:var(--okL)} table.tafel td.no{background:var(--warn
   <button data-v="ueben">A · Bildpunkt setzen</button>
   <button data-v="finder" class="b">B · Deckabbildungen</button>
   <button data-v="tafel" class="b">B · Tafel</button>
+  <button data-v="spiegel">GS · Spiegeln</button>
 </nav>
 <main id="app"></main>
 <footer class="foot">
@@ -412,6 +413,12 @@ function viewHome(app){
     <h2>Eine Figur bildet sich auf sich selbst ab</h2>
     <p class="hint">Es gibt nur eine Figur; ihre Ecken sind beschriftet. Leitfrage: <b>Liegt das Bild genau wieder auf der Figur?</b> Dann ist die Abbildung eine Deckabbildung.</p>
     <div class="row" style="margin-top:10px"><button class="onb" onclick="location.hash='finder'">Deckabbildungen finden</button><button onclick="location.hash='tafel'">Verknüpfungstafel</button></div>
+  </div>
+  <div class="card">
+    <div class="kick">Teil D · Grundschule</div>
+    <h2>Spiegeln mit dem Spiegel</h2>
+    <p class="hint">Eine Ausgangsfigur, ein Spiegel, viele Zielfiguren: Welche lassen sich erspiegeln – und warum gehen manche nicht?</p>
+    <div class="row" style="margin-top:10px"><button onclick="location.hash='spiegel'">Zielfiguren erspiegeln</button></div>
   </div>`;
 }
 
@@ -602,6 +609,131 @@ function viewTafel(app){
   render();
 }
 
+
+// ---------- Teil D (Grundschule): Spiegeln mit dem Spiegel ----------
+// Eigene Ausgangsfigur (Haus); Spiegel als Gerade mit Vorderseite: sichtbar ist der Teil vor dem Spiegel und sein Spiegelbild.
+const HOUSE=[
+  {k:'body',fill:'#F2C14E',stroke:'#8A6A12',pts:[V(-2,-2.5),V(2,-2.5),V(2,.5),V(-2,.5)]},
+  {k:'roof',fill:'#B5175E',stroke:'#7A0F3F',pts:[V(-2.3,.5),V(2.3,.5),V(0,2.9)]},
+  {k:'win',fill:'#FFFFFF',stroke:'#00578A',pts:[V(-1.5,-.9),V(-.5,-.9),V(-.5,.1),V(-1.5,.1)]},
+  {k:'bar',fill:'#00578A',stroke:'#00578A',pts:[V(-1.04,-.9),V(-.96,-.9),V(-.96,.1),V(-1.04,.1)]},
+  {k:'bar',fill:'#00578A',stroke:'#00578A',pts:[V(-1.5,-.44),V(-.5,-.44),V(-.5,-.36),V(-1.5,-.36)]},
+  {k:'door',fill:'#00578A',stroke:'#003A5C',pts:[V(.6,-2.5),V(1.4,-2.5),V(1.4,-.9),V(.6,-.9)]}
+];
+function clipHalf(P,M,n){ // behält Punkte mit dot(P-M,n)>=0 (Sutherland-Hodgman)
+  const out=[],f=Q=>dot(sub(Q,M),n);
+  for(let i=0;i<P.length;i++){const A=P[i],B=P[(i+1)%P.length],fa=f(A),fb=f(B);
+    if(fa>=-1e-9)out.push(A);
+    if((fa>1e-9&&fb<-1e-9)||(fa<-1e-9&&fb>1e-9)){const t=fa/(fa-fb);out.push(add(A,mul(sub(B,A),t)));}}
+  return out.length>=3?out:null;
+}
+function mirrorParts(parts,pl){ // pl={M,th,s}
+  const d=V(Math.cos(pl.th*Math.PI/180),Math.sin(pl.th*Math.PI/180)),n=mul(V(-d.y,d.x),pl.s),B=add(pl.M,d),out=[];
+  for(const p of parts){const c=clipHalf(p.pts,pl.M,n);if(c)out.push(Object.assign({},p,{pts:c}));}
+  const refl=out.map(p=>Object.assign({},p,{pts:p.pts.map(q=>reflect(q,pl.M,B)).reverse()}));
+  return out.concat(refl);
+}
+const tf=(parts,f)=>parts.map(p=>Object.assign({},p,{pts:p.pts.map(f)}));
+const leftHalf=parts=>(parts.map(p=>{const c=clipHalf(p.pts,V(0,0),V(-1,0));return c?Object.assign({},p,{pts:c}):null;}).filter(Boolean));
+// Signatur (kongruenzinvariant): Flächen je Farbe + sortierte Punktabstände
+function sig(parts){
+  const area=P=>Math.abs(P.reduce((s,p,i)=>s+cross(p,P[(i+1)%P.length]),0))/2;
+  const byC={};parts.forEach(p=>{(byC[p.k]=byC[p.k]||[]).push(area(p.pts));});
+  for(const k in byC)byC[k]=Math.round(byC[k].reduce((a,b)=>a+b,0)*100)/100;
+  const pts=[];parts.forEach(p=>p.pts.forEach(q=>{if(!pts.some(r=>len(sub(r,q))<1e-3))pts.push(q);}));
+  const ds=[];for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++)ds.push(len(sub(pts[i],pts[j])));
+  ds.sort((a,b)=>a-b);return {byC,ds};
+}
+function sameSig(a,b){
+  const ka=Object.keys(a.byC).sort(),kb=Object.keys(b.byC).sort();
+  if(ka.join()!==kb.join())return false;
+  if(ka.some(k=>Math.abs(a.byC[k]-b.byC[k])>.05))return false;
+  if(a.ds.length!==b.ds.length)return false;
+  return a.ds.every((x,i)=>Math.abs(x-b.ds[i])<.03);
+}
+const SPCAT={versch:'Verschiebung: Die Teile sind gleich orientiert nebeneinander.',dreh:'Drehung: Die Teile sind gegeneinander gedreht.',teil:'Falsche Teilfigur: Diese Hälfte kommt in der Ausgangsfigur nicht vor.',abstand:'Falscher Abstand: Die Teile berühren sich nicht oder überlappen anders, als ein Spiegel es kann.'};
+const SPCATS={versch:'Verschiebung',dreh:'Drehung',teil:'falsche Teilfigur',abstand:'falscher Abstand'};
+function doorLeftHalf(){const L=leftHalf(HOUSE);L.push({k:'door',fill:'#00578A',stroke:'#003A5C',pts:[V(-1.8,-2.5),V(-1.2,-2.5),V(-1.2,-1.3),V(-1.8,-1.3)]});return L.filter(p=>!(p.k==='win'||p.k==='bar'));}
+const SPTARGETS=[
+  {id:1,pl:{M:V(2,0),th:90,s:1}},
+  {id:2,no:'versch',make:()=>{const L=leftHalf(HOUSE);return L.concat(tf(L,q=>add(q,V(2.3,0))));}},
+  {id:3,pl:{M:V(0,.5),th:0,s:1}},
+  {id:4,pl:{M:V(0,0),th:90,s:-1}},
+  {id:5,no:'dreh',make:()=>{const L=leftHalf(HOUSE);return L.concat(tf(L,q=>rotate(q,V(0,0),180)));}},
+  {id:6,pl:{M:V(0,.5),th:0,s:-1}},
+  {id:7,no:'abstand',make:()=>{const L=leftHalf(HOUSE);return L.concat(tf(L,q=>add(V(-q.x,q.y),V(1.2,0))));}},
+  {id:8,pl:{M:V(0,-2.5),th:0,s:1}},
+  {id:9,pl:{M:V(0,0),th:90,s:1}},
+  {id:10,no:'teil',make:()=>{const L=doorLeftHalf();return L.concat(tf(L,q=>V(-q.x,q.y)));}},
+  {id:11,pl:{M:V(0,-.5),th:0,s:1}}
+];
+SPTARGETS.forEach(t=>{t.parts=t.pl?mirrorParts(HOUSE,t.pl):t.make();t.sig=sig(t.parts);});
+const sp={M:V(3.5,0),th:90,s:1,sel:1,done:{},msg:''};
+try{Object.assign(sp.done,JSON.parse(localStorage.getItem('sw-spiegel')||'{}'));}catch(e){}
+function spSave(){try{localStorage.setItem('sw-spiegel',JSON.stringify(sp.done));}catch(e){}}
+function drawParts(g,parts,op){for(const p of parts)el('polygon',{points:p.pts.map(q=>`${q.x},${q.y}`).join(' '),fill:p.fill,stroke:p.stroke,'stroke-width':.05,'stroke-linejoin':'round',opacity:op==null?1:op},g);}
+function miniCard(parts,box){
+  const xs=[],ys=[];parts.forEach(p=>p.pts.forEach(q=>{xs.push(q.x);ys.push(q.y);}));
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),w=x1-x0,h=y1-y0,S=Math.max(w,h)+1;
+  const s=el('svg',{viewBox:`${(x0+x1)/2-S/2} ${-(y0+y1)/2-S/2} ${S} ${S}`},box);s.style.background='var(--navyL)';
+  drawParts(el('g',{transform:'scale(1,-1)'},s),parts);return s;
+}
+function viewSpiegel(app){
+  app.innerHTML=`
+  <div class="card">
+    <div class="kick b">Teil D · Grundschule – Spiegeln mit dem Spiegel</div>
+    <p class="task">Stellen Sie den Spiegel so an die Ausgangsfigur, dass die gewählte Zielfigur entsteht. Manche Zielfiguren lassen sich <b>nicht</b> erspiegeln – dann begründen Sie, warum.</p>
+    <div id="sbd"></div>
+    <div class="row" style="margin-top:8px"><button id="flip">Spiegel umdrehen</button><button id="rl">↺ 15°</button><button id="rr">↻ 15°</button><span class="hint" style="margin:0">Mittelpunkt ziehen = verschieben, Endpunkt ziehen = drehen</span></div>
+    <div id="sfb"></div>
+  </div>
+  <div class="card">
+    <h2>Zielfiguren</h2>
+    <div id="cards" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"></div>
+    <div id="nogo" style="margin-top:10px"></div>
+    <p class="score" id="spscore"></p>
+  </div>`;
+  const {svg,g}=board(app.querySelector('#sbd'));
+  const cards=app.querySelector('#cards');
+  function renderCards(){cards.innerHTML='';SPTARGETS.forEach(t=>{const b=document.createElement('div');b.style.cssText=`border-radius:10px;padding:4px;cursor:pointer;border:3px solid ${t.id===sp.sel?'var(--mag)':'transparent'};position:relative`;
+      miniCard(t.parts,b);const lb=document.createElement('div');lb.style.cssText='font-size:13px;text-align:center';lb.innerHTML=`${t.id}${sp.done[t.id]?' <b style="color:var(--ok)">✓</b>':''}`;b.appendChild(lb);
+      b.onclick=()=>{sp.sel=t.id;sp.msg='';renderCards();render();};cards.appendChild(b);});
+    const n=Object.keys(sp.done).length;app.querySelector('#spscore').textContent=`Geschafft: ${n} von ${SPTARGETS.length} Zielfiguren`;
+    const t=SPTARGETS.find(x=>x.id===sp.sel),ng=app.querySelector('#nogo');
+    ng.innerHTML=`<p class="hint" style="margin:0 0 6px"><b>Zielfigur ${t.id}</b> geht nicht? Dann begründen Sie:</p><div class="seg">${Object.keys(SPCATS).map(k=>`<button data-k="${k}">${SPCATS[k]}</button>`).join('')}</div>`;
+    ng.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;
+      if(!t.no)sp.msg='<div class="fb no">Diese Zielfigur lässt sich erspiegeln – probieren Sie weiter mit dem Spiegel.</div>';
+      else if(t.no===k){sp.done[t.id]=1;spSave();sp.msg=`<div class="fb ok"><b>Richtig.</b> ${SPCAT[k]}</div>`;}
+      else sp.msg=`<div class="fb no">Nicht ganz. Schauen Sie genau: Wie liegen die beiden Teile zueinander?</div>`;
+      renderCards();render();});
+  }
+  function line(){const d=V(Math.cos(sp.th*Math.PI/180),Math.sin(sp.th*Math.PI/180));return {d,A:add(sp.M,mul(d,-4)),B:add(sp.M,mul(d,4)),n:mul(V(-d.y,d.x),sp.s)};}
+  function render(){
+    g.innerHTML='';drawGrid(g);
+    drawParts(g,HOUSE,.18);
+    const vis=mirrorParts(HOUSE,{M:sp.M,th:sp.th,s:sp.s});drawParts(g,vis);
+    const L=line();
+    // Rückseite schraffieren
+    for(let i=-8;i<=8;i++){const P=add(sp.M,mul(L.d,i*.5)),Q=add(P,add(mul(L.n,-.35),mul(L.d,.25)));el('line',{x1:P.x,y1:P.y,x2:Q.x,y2:Q.y,stroke:css('--mut'),'stroke-width':.05},g);}
+    el('line',{x1:L.A.x,y1:L.A.y,x2:L.B.x,y2:L.B.y,stroke:css('--ink'),'stroke-width':.16,'stroke-linecap':'round'},g);
+    const h1=handle(g,sp.M,css('--mag')),h2=handle(g,L.B,css('--navy'));
+    h1.onpointerdown=e=>start(e,'M');h2.onpointerdown=e=>start(e,'R');
+    const t=SPTARGETS.find(x=>x.id===sp.sel);let fbx=sp.msg;
+    if(sameSig(sig(vis),t.sig)){if(!t.no){if(!sp.done[t.id]){sp.done[t.id]=1;spSave();setTimeout(renderCards,0);}fbx=`<div class="fb ok"><b>Geschafft!</b> Zielfigur ${t.id} ist erspiegelt. Die Spiegelachse ist die Symmetrieachse der Zielfigur.</div>`;}}
+    app.querySelector('#sfb').innerHTML=fbx||`<p class="hint">Gewählt: Zielfigur ${t.id}. Blass: der Teil der Ausgangsfigur hinter dem Spiegel.</p>`;
+  }
+  let drag=null;
+  function start(e,w){drag=w;e.target.setPointerCapture(e.pointerId);e.preventDefault();}
+  svg.addEventListener('pointermove',e=>{if(!drag)return;const P=svgPoint(svg,e);
+    if(drag==='M'){sp.M=snap(P,.25);}else{let a=Math.atan2(P.y-sp.M.y,P.x-sp.M.x)*180/Math.PI;sp.th=((Math.round(a/15)*15)%360+360)%360;}
+    sp.msg='';render();});
+  svg.addEventListener('pointerup',()=>{drag=null;});
+  app.querySelector('#flip').onclick=()=>{sp.s*=-1;sp.msg='';render();};
+  app.querySelector('#rl').onclick=()=>{sp.th=(sp.th+15)%360;sp.msg='';render();};
+  app.querySelector('#rr').onclick=()=>{sp.th=(sp.th+345)%360;sp.msg='';render();};
+  renderCards();render();
+}
+
 // ---------- Routing ----------
 function route(){
   const h=(location.hash||'#start').slice(1), app=document.getElementById('app');
@@ -613,6 +745,7 @@ function route(){
   else if(h==='labor-achse'||h==='labor-zwei'){const k=h.slice(6);if(lab.t!==k){lab.t=k;if(k==='zwei'){lab.A=V(-5,0);lab.B=V(5,0);lab.C=V(-6,-6);lab.D=V(-2,-2);}else{lab.A=V(-1,-5);lab.B=V(1,5);}}viewLabor(app);}
   else if(h==='finder')viewFinder(app);
   else if(h==='tafel')viewTafel(app);
+  else if(h==='spiegel')viewSpiegel(app);
   else if(h.startsWith('tafel-')&&FIGS[h.slice(6)]){const k=h.slice(6);if(fb.fig!==k||fb.found.length<fullGroup(FIGS[k].pts).length){fb.fig=k;fb.found=fullGroup(FIGS[k].pts);fb.done=true;}viewTafel(app);}
   else if(h==='live-v17'){resetFound();fb.mode='dreh';fb.Z=V(-5,5);viewFinder(app,'v17');}
   else if(h.startsWith('live-')&&LIVE[h.slice(5)])viewTask(app,h.slice(5));
