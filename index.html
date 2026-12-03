@@ -564,7 +564,10 @@ function viewTafel(app){
   app.innerHTML=`<div class="card"><div class="kick b">Teil B · Verknüpfungstafel</div><h2>${FIGS[fb.fig].name}</h2>
     <p class="hint">Zuerst die Abbildung der <b>Kopfzeile</b>, dann die der <b>Randspalte</b> ausführen. Tippen Sie eine Zelle an und wählen Sie das Ergebnis.</p>
     <div style="overflow-x:auto;margin-top:8px"><table class="tafel" id="tb"></table></div>
-    <div id="pick"></div><div id="msg"></div></div>`;
+    <div id="pick"></div><div id="msg"></div>
+    <p class="hint" style="margin-top:14px">Andere Figur (alle Deckabbildungen schon eingetragen):</p>
+    <div class="row" id="figsel">${['gleichseitig','quadrat','rechteck','raute','sechseck','windrad'].map(k=>`<button data-f="${k}" class="${k===fb.fig?'onb':''}">${FIGS[k].name}</button>`).join('')}</div></div>`;
+  app.querySelectorAll('#figsel button').forEach(b=>b.onclick=()=>{location.hash='tafel-'+b.dataset.f});
   const tb=app.querySelector('#tb');
   function render(){
     let h='<tr><th>∘</th>'+L.map(m=>`<th>${nameOf(m)}</th>`).join('')+'</tr>';
@@ -596,7 +599,7 @@ function viewTafel(app){
 // ---------- Routing ----------
 function route(){
   const h=(location.hash||'#start').slice(1), app=document.getElementById('app');
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===h||(b.dataset.v==='labor'&&h.startsWith('labor'))));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===h||(b.dataset.v==='labor'&&h.startsWith('labor'))||(b.dataset.v==='tafel'&&h.startsWith('tafel'))));
   document.getElementById('nav').style.display=h.startsWith('live')?'none':'flex';
   if(h==='ueben')viewTask(app);
   else if(h==='labor')viewLabor(app);
@@ -604,6 +607,7 @@ function route(){
   else if(h==='labor-achse'||h==='labor-zwei'){const k=h.slice(6);if(lab.t!==k){lab.t=k;if(k==='zwei'){lab.A=V(-5,0);lab.B=V(5,0);lab.C=V(-6,-6);lab.D=V(-2,-2);}else{lab.A=V(-1,-5);lab.B=V(1,5);}}viewLabor(app);}
   else if(h==='finder')viewFinder(app);
   else if(h==='tafel')viewTafel(app);
+  else if(h.startsWith('tafel-')&&FIGS[h.slice(6)]){const k=h.slice(6);if(fb.fig!==k||fb.found.length<fullGroup(FIGS[k].pts).length){fb.fig=k;fb.found=fullGroup(FIGS[k].pts);fb.done=true;}viewTafel(app);}
   else if(h==='live-v17'){resetFound();fb.mode='dreh';fb.Z=V(-5,5);viewFinder(app,'v17');}
   else if(h.startsWith('live-')&&LIVE[h.slice(5)])viewTask(app,h.slice(5));
   else viewHome(app);
