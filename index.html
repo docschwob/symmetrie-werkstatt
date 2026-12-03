@@ -443,7 +443,10 @@ function deckPerm(P,f){
 const permKey=p=>p.join(',');
 const centerOf=P=>mul(P.reduce((s,p)=>add(s,p),V(0,0)),1/P.length);
 function mapOf(m){return m.t==='id'?(p=>p):m.t==='dreh'?(p=>rotate(p,m.Z,m.w)):(p=>reflect(p,m.Z,add(m.Z,V(Math.cos(m.phi*Math.PI/180),Math.sin(m.phi*Math.PI/180)))));}
-function nameOf(m){return m.t==='id'?'id':m.t==='dreh'?`D${((m.w%360)+360)%360}°`:`S${m.phi}°`;}
+// Achsennamen wie in der Vorlesung (V17/V18): Quadrat f, g, h, i · gleichseitiges Dreieck a, b, c
+const AXN={quadrat:{0:'f',90:'g',45:'h',135:'i'},gleichseitig:{90:'a',30:'b',150:'c'}};
+const AXHINT={quadrat:'Achsen wie in der Vorlesung: f waagerecht, g senkrecht, h und i auf den Diagonalen (h durch C, i durch D).',gleichseitig:'Achsen wie in der Vorlesung: a durch A, b durch B, c durch C; Drehungen gegen den Uhrzeigersinn.'};
+function nameOf(m){if(m.t==='id')return 'id';if(m.t==='dreh')return `D${((m.w%360)+360)%360}°`;const n=(AXN[fb.fig]||{})[((m.phi%180)+180)%180];return n?`S<sub>${n}</sub>`:`S${m.phi}°`;}
 function fullGroup(P){
   const C=centerOf(P),out=[],seen=new Set();
   const cand=[{t:'id'}];
@@ -452,7 +455,7 @@ function fullGroup(P){
   for(const m of cand){const p=deckPerm(P,mapOf(m));if(p&&!seen.has(permKey(p))){seen.add(permKey(p));out.push(Object.assign({},m,{perm:p}));}}
   return out;
 }
-function sortGroup(L){const rank=m=>m.t==='id'?0:m.t==='dreh'?1+(((m.w%360)+360)%360)/1000:2+m.phi/1000;return L.slice().sort((a,b)=>rank(a)-rank(b));}
+function sortGroup(L){const rank=m=>{if(m.t==='id')return 0;if(m.t==='dreh')return 1+(((m.w%360)+360)%360)/1000;const n=(AXN[fb.fig]||{})[((m.phi%180)+180)%180];return n?2+'abcfghi'.indexOf(n)/100:2+m.phi/1000;};return L.slice().sort((a,b)=>rank(a)-rank(b));}
 function permText(p){return p.map((j,i)=>`${LET[i]}→${LET[j]}`).join(', ');}
 
 // Zustand Teil B
@@ -562,7 +565,7 @@ function viewTafel(app){
   const comp=(row,col)=>col.perm.map(j=>row.perm[j]); // erst Kopfzeile (Spalte), dann Randspalte (Zeile)
   const st={sel:null,filled:{}};
   app.innerHTML=`<div class="card"><div class="kick b">Teil B · Verknüpfungstafel</div><h2>${FIGS[fb.fig].name}</h2>
-    <p class="hint">Zuerst die Abbildung der <b>Kopfzeile</b>, dann die der <b>Randspalte</b> ausführen. Tippen Sie eine Zelle an und wählen Sie das Ergebnis.</p>
+    <p class="hint">Zuerst die Abbildung der <b>Kopfzeile</b>, dann die der <b>Randspalte</b> ausführen. Tippen Sie eine Zelle an und wählen Sie das Ergebnis.</p>${AXHINT[fb.fig]?`<p class="hint">${AXHINT[fb.fig]}</p>`:''}
     <div style="overflow-x:auto;margin-top:8px"><table class="tafel" id="tb"></table></div>
     <div id="pick"></div><div id="msg"></div>
     <p class="hint" style="margin-top:14px">Andere Figur (alle Deckabbildungen schon eingetragen):</p>
