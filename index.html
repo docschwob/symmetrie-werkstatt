@@ -26,6 +26,7 @@ button:disabled{opacity:.45;cursor:default}
 svg{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--card);border-radius:10px}
 .hint{color:var(--mut);font-size:14px;margin:6px 0 0}
 .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tafelwrap{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:8px}.tafelfig{width:280px;max-width:100%}.tafelfig svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .badge{font-size:13px;padding:4px 9px;border-radius:999px;background:var(--navyL);color:var(--ink)}
 .badge.m{background:var(--magL)}
 label.tg{display:flex;align-items:center;gap:6px;font-size:14px;padding:4px 0}
@@ -569,6 +570,22 @@ function viewFinder(app,live){
 }
 
 // ---------- Teil B: Verknüpfungstafel ----------
+// Figur zur Verknüpfungstafel: Ecken farbig beschriftet, Achsen mit Namen, Drehzentrum M
+const ECOL=['#AF0078','#00578A','#5E9E1A','#E07A00','#7B3FA0','#0E8A8A'];
+function tafelFigure(box,k){
+  box.innerHTML='';const {g}=board(box);drawGrid(g);
+  const P=FIGS[k].pts,C=centerOf(P),G=fullGroup(P),mag=css('--mag');
+  G.filter(m=>m.t==='achse').forEach(m=>{const d=V(Math.cos(m.phi*Math.PI/180),Math.sin(m.phi*Math.PI/180));
+    lineThrough(g,C,add(C,d),{stroke:mag,'stroke-width':.08,'stroke-dasharray':'.35 .22'});
+    const n=axMap(k)[((m.phi%180)+180)%180];if(n){const Q=add(C,mul(d,R-.9));label(g,Q,n,mag,.15,.15,.75);}});
+  drawFigure(g,P,css('--navy'),css('--navyL'),null);
+  if(P.length<=6)P.forEach((p,i)=>{const col=ECOL[i%ECOL.length];el('circle',{cx:p.x,cy:p.y,r:.28,fill:col},g);
+    const d=sub(p,C),u=len(d)>0?mul(d,1/len(d)):V(0,1),c=Math.cos(.5),sn=Math.sin(.5),w=V(u.x*c-u.y*sn,u.x*sn+u.y*c),q=add(p,mul(w,.95));label(g,q,LET[i],col,-.24,-.27,.75);});
+  el('circle',{cx:C.x,cy:C.y,r:.16,fill:css('--ink')},g);label(g,C,'M',css('--ink'),.25,-.65,.6);
+  if(G.some(m=>m.t==='dreh')){const r=1.3,a0=20,a1=110,pa=a=>add(C,V(r*Math.cos(a*Math.PI/180),r*Math.sin(a*Math.PI/180)));
+    let dd=`M ${pa(a0).x} ${pa(a0).y} A ${r} ${r} 0 0 1 ${pa(a1).x} ${pa(a1).y}`;
+    el('path',{d:dd,fill:'none',stroke:css('--ink'),'stroke-width':.07},g);arrowHead(g,pa(a1-12),pa(a1),css('--ink'),.07);}
+}
 function viewTafel(app){
   const P=FIGS[fb.fig].pts, L=sortGroup(fb.found);
   if(L.length<2){app.innerHTML=`<div class="card"><div class="kick b">Teil B · Verknüpfungstafel</div><p>Finden Sie zuerst mindestens zwei Deckabbildungen einer Figur.</p><div class="row"><button class="onb" onclick="location.hash='finder'">Deckabbildungen finden</button></div></div>`;return;}
@@ -576,12 +593,13 @@ function viewTafel(app){
   const st={sel:null,filled:{}};
   app.innerHTML=`<div class="card"><div class="kick b">Teil B · Verknüpfungstafel</div><h2>${FIGS[fb.fig].name}</h2>
     <p class="hint">Zuerst die Abbildung der <b>Kopfzeile</b>, dann die der <b>Randspalte</b> ausführen. Tippen Sie eine Zelle an und wählen Sie das Ergebnis.</p>${axHint(fb.fig)?`<p class="hint">${axHint(fb.fig)}</p>`:''}
-    <div style="overflow-x:auto;margin-top:8px"><table class="tafel" id="tb"></table></div>
+    <div class="tafelwrap"><div style="overflow-x:auto"><table class="tafel" id="tb"></table></div><div class="tafelfig"><div id="tfig"></div><p class="hint" style="margin-top:4px">Figur mit Beschriftung: Ecken farbig, Achsen gestrichelt, Drehungen um M gegen den Uhrzeigersinn.</p></div></div>
     <div id="pick"></div><div id="msg"></div>
     <p class="hint" style="margin-top:14px">Andere Figur (alle Deckabbildungen schon eingetragen):</p>
     <div class="row" id="figsel">${['gleichseitig','quadrat','rechteck','raute','sechseck','windrad'].map(k=>`<button data-f="${k}" class="${k===fb.fig?'onb':''}">${FIGS[k].name}</button>`).join('')}</div></div>`;
   app.querySelectorAll('#figsel button').forEach(b=>b.onclick=()=>{location.hash='tafel-'+b.dataset.f});
   const tb=app.querySelector('#tb');
+  tafelFigure(app.querySelector('#tfig'),fb.fig);
   function render(){
     let h='<tr><th>∘</th>'+L.map(m=>`<th>${nameOf(m)}</th>`).join('')+'</tr>';
     L.forEach((r,i)=>{h+=`<tr><th>${nameOf(r)}</th>`+L.map((c,j)=>{const f=st.filled[i+','+j];const s=st.sel===i+','+j?' sel':'';return `<td class="${f?(f.ok?'ok':'no'):''}${s}" data-c="${i},${j}">${f?f.txt:''}</td>`}).join('')+'</tr>';});
